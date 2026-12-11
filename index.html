@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PRL</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #1e1f24;
+      color: #eee;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 16px;
+      color: #8fd14f;
+      letter-spacing: 2px;
+    }
+
+    /* Панель статистики */
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #2b2d33;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .stats .xp { color: #f7c948; }
+    .stats .level { color: #8fd14f; }
+    .stats .done-count { color: #a0c8f0; }
+
+    /* Прогресс-бар до следующего уровня */
+    .progress {
+      background: #2b2d33;
+      border-radius: 6px;
+      height: 10px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #8fd14f;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-label {
+      font-size: 12px;
+      color: #777;
+      margin-bottom: 16px;
+    }
+
+    /* Строка сообщений */
+    .status {
+      display: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .status.show { display: block; }
+    .status.error { background: #4a2a2a; color: #f0b0b0; }
+    .status.info { background: #2a3a4a; color: #a0c8f0; }
+
+    /* Форма добавления */
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .add-form input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: #2b2d33;
+      color: #eee;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .add-form input:focus {
+      border-color: #8fd14f;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .add-form button {
+      background: #8fd14f;
+      color: #1e1f24;
+      font-weight: bold;
+    }
+
+    .add-form button:hover {
+      background: #a8e568;
+    }
+
+    /* Список привычек */
+    ul {
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #2b2d33;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    li.done {
+      background: #26282d;
+    }
+
+    li.done .title {
+      text-decoration: line-through;
+      color: #888;
+    }
+
+    .title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title {
+      display: block;
+      word-break: break-word;
+    }
+
+    .streak {
+      font-size: 12px;
+      color: #f7a248;
+      margin-left: 4px;
+      white-space: nowrap;
+    }
+
+    .btn-done {
+      background: #3a5a2a;
+      color: #c7f0a0;
+    }
+
+    .btn-done:hover {
+      background: #4a7a34;
+    }
+
+    .btn-edit {
+      background: #2a3a5a;
+      color: #a0c8f0;
+    }
+
+    .btn-edit:hover {
+      background: #344a70;
+    }
+
+    .btn-delete {
+      background: #5a2a2a;
+      color: #f0a0a0;
+    }
+
+    .btn-delete:hover {
+      background: #7a3434;
+    }
+
+    /* Режим редактирования */
+    .edit-input {
+      flex: 1;
+      padding: 6px 8px;
+      border: 1px solid #8fd14f;
+      border-radius: 6px;
+      background: #1e1f24;
+      color: #eee;
+      font-size: 15px;
+      outline: none;
+      min-width: 0;
+    }
+
+    .btn-save {
+      background: #8fd14f;
+      color: #1e1f24;
+      font-weight: bold;
+    }
+
+    .btn-cancel {
+      background: #444;
+      color: #ccc;
+    }
+
+    .empty {
+      text-align: center;
+      color: #777;
+      padding: 20px 0;
+    }
+
+    /* Окно награды за уровень */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .modal {
+      background: #2b2d33;
+      border: 1px solid #8fd14f;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      max-width: 320px;
+      width: 100%;
+    }
+
+    .modal h2 {
+      color: #f7c948;
+      margin-bottom: 12px;
+    }
+
+    .modal p {
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .modal button {
+      background: #8fd14f;
+      color: #1e1f24;
+      font-weight: bold;
+      padding: 10px 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>PRL</h1>
+
+    <div class="status" id="status"></div>
+
+    <div class="stats">
+      <span class="xp">XP: <span id="xp">0</span></span>
+      <span class="level">Level: <span id="level">1</span></span>
+      <span class="done-count">Сегодня: <span id="done-count">0 / 0</span></span>
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-label" id="progress-label"></div>
+    <div class="progress-label" id="today-line"></div>
+
+    <form class="add-form" id="add-form">
+      <input type="text" id="habit-input" placeholder="Новая привычка" maxlength="80" autocomplete="off">
+      <button type="submit" id="add-button">Добавить</button>
+    </form>
+
+    <ul id="habit-list"></ul>
+  </div>
+
+  <div class="modal-overlay" id="reward-modal" style="display:none">
+    <div class="modal">
+      <h2 id="reward-title"></h2>
+      <p id="reward-prize"></p>
+      <button id="reward-close">Забрать</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ===== Данные =====
+
+    var habits = [];        // { id, title, xp, done, history: ['ГГГГ-ММ-ДД', ...] }
+    var totalXP = 0;        // сумма всех наград за все дни из истории
+    var nextId = 1;
+    var editingId = null;
+    var rewards = [];       // выданные награды: [{ level, prize }]
+
+    var todayKey = localDateKey(new Date()); // «сегодня» по локальным часам
+
+    var KEY_HABITS = 'habits';
+    var KEY_XP = 'xp';
+    var KEY_BACKUP = 'habits_backup';
+    var KEY_REWARDS = 'rewards';
+
+    // Лестница призов: награда за уровень определяется номером уровня
+    var PRIZES = [
+      '🥉 Бронзовый значок PRL',
+      '🥈 Серебряный значок PRL',
+      '🥇 Золотой значок PRL',
+      '🎖 Орден Утренней Зарядки',
+      '🏆 Кубок Стойкости',
+      '💎 Кристалл Дисциплины',
+      '🦉 Плащ Мудрости',
+      '🐉 Питомец-компаньон',
+      '⚔️ Меч Привычек',
+      '👑 Корона Мастера PRL'
+    ];
+
+    // ===== Дата и серия =====
+
+    // Локальная дата в формате ГГГГ-ММ-ДД (не UTC!)
+    function localDateKey(date) {
+      var y = date.getFullYear();
+      var m = String(date.getMonth() + 1).padStart(2, '0');
+      var d = String(date.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+
+    // Разбор 'ГГГГ-ММ-ДД' обратно в Date по локальному времени
+    function parseKey(key) {
+      var p = key.split('-');
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    }
+
+    function isDoneToday(habit) {
+      return (habit.history || []).indexOf(todayKey) !== -1;
+    }
+
+    // Серия: последовательные дни до ref (по умолчанию — сегодня).
+    // Если в ref-день не выполнено, серия идёт от предыдущего дня
+    // и «живёт» до конца суток; пропуск целого дня обнуляет её.
+    function getStreak(habit, refKey) {
+      var ref = refKey || todayKey;
+      var set = {};
+      (habit.history || []).forEach(function (d) {
+        set[d] = true;
+      });
+
+      var streak = 0;
+      var d = parseKey(ref);
+      if (!set[ref]) {
+        d.setDate(d.getDate() - 1);
+        if (!set[localDateKey(d)]) {
+          return 0; // не выполнено ни в ref-день, ни накануне
+        }
+      }
+      while (set[localDateKey(d)]) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      }
+      return streak;
+    }
+
+    // Тестовый рычаг: подменить «сегодня» без смены системных часов.
+    // В продакшне безвредно — при перезагрузке todayKey снова берётся из часов.
+    function setToday(key) {
+      todayKey = key;
+      renderHabits();
+    }
+
+    // Проверка серии на произвольной истории и произвольной дате
+    function testStreak(history, key) {
+      return getStreak({ history: history }, key);
+    }
+
+    // Наблюдатель смены дня: работает, пока вкладка открыта
+    setInterval(function () {
+      var nowKey = localDateKey(new Date());
+      if (nowKey !== todayKey) {
+        todayKey = nowKey;
+        renderHabits(); // кнопки сбросятся, streak пересчитается, история останется
+      }
+    }, 30 * 1000);
+
+    // Подстраховка на «уснувшую» вкладку: при возвращении сверяем день сразу
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        var nowKey = localDateKey(new Date());
+        if (nowKey !== todayKey) {
+          todayKey = nowKey;
+          renderHabits();
+        }
+      }
+    });
+
+    // ===== Сообщения =====
+
+    function showStatus(text, type) {
+      var el = document.getElementById('status');
+      el.textContent = text;
+      el.className = 'status show ' + (type || 'info');
+    }
+
+    function hideStatus() {
+      var el = document.getElementById('status');
+      el.textContent = '';
+      el.className = 'status';
+    }
+
+    // ===== Сохранение =====
+
+    function saveData() {
+      try {
+        localStorage.setItem(KEY_HABITS, JSON.stringify(habits));
+        localStorage.setItem(KEY_XP, String(totalXP));
+      } catch (e) {
+        showStatus('Не удалось сохранить данные — изменения останутся только в памяти до перезагрузки страницы.', 'error');
+      }
+    }
+
+    // ===== Загрузка =====
+
+    function normalizeHabit(item) {
+      if (item === null || typeof item !== 'object') {
+        return null;
+      }
+      if (typeof item.id !== 'number' || !isFinite(item.id)) {
+        return null;
+      }
+      if (typeof item.title !== 'string' ||
+          item.title.trim().length < 1 || item.title.length > 80) {
+        return null;
+      }
+      if (item.xp !== 10) {
+        return null;
+      }
+
+      var history;
+      var dropped = false;
+
+      if (Array.isArray(item.history)) {
+        // фильтруем: только строки-даты без дубликатов
+        var seen = {};
+        history = [];
+        for (var i = 0; i < item.history.length; i++) {
+          var entry = item.history[i];
+          if (typeof entry === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry) && !seen[entry]) {
+            seen[entry] = true;
+            history.push(entry);
+          } else {
+            dropped = true;
+          }
+        }
+      } else {
+        // старый формат без истории: мигрируем
+        history = (item.done === true) ? [todayKey] : [];
+      }
+
+      return {
+        id: item.id,
+        title: item.title,
+        xp: item.xp,
+        done: false, // пересчитается ниже по todayKey
+        history: history,
+        dropped: dropped
+      };
+    }
+
+    function loadHabits() {
+      var raw;
+      try {
+        raw = localStorage.getItem(KEY_HABITS);
+      } catch (e) {
+        showStatus('Не удалось прочитать сохранённые данные — начато с пустого списка.', 'error');
+        return;
+      }
+
+      if (raw === null) {
+        return; // первый запуск: пустой список
+      }
+
+      var parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        showStatus('Сохранённые данные повреждены — начато с пустого списка. Исходная строка сохранена в habits_backup.', 'error');
+        try {
+          localStorage.setItem(KEY_BACKUP, raw);
+        } catch (e2) { /* без очистки хранилища */ }
+        return;
+      }
+
+      if (!Array.isArray(parsed)) {
+        showStatus('Сохранённые данные имеют неверный формат — начато с пустого списка. Исходная строка сохранена в habits_backup.', 'error');
+        try {
+          localStorage.setItem(KEY_BACKUP, raw);
+        } catch (e2) { /* без очистки хранилища */ }
+        return;
+      }
+
+      var seen = {};
+      var valid = [];
+      var anyDropped = false;
+
+      for (var i = 0; i < parsed.length; i++) {
+        var h = normalizeHabit(parsed[i]);
+        if (h === null || seen[h.id]) {
+          anyDropped = true;
+          continue;
+        }
+        seen[h.id] = true;
+        if (h.dropped) {
+          anyDropped = true;
+        }
+        delete h.dropped;
+        h.done = isDoneToday(h);
+        valid.push(h);
+      }
+
+      if (anyDropped) {
+        showStatus('Часть сохранённых данных была некорректна и пропущена.', 'error');
+      }
+
+      habits = valid;
+
+      nextId = 1;
+      habits.forEach(function (h) {
+        if (h.id >= nextId) {
+          nextId = h.id + 1;
+        }
+      });
+    }
+
+    function loadXp() {
+      // XP согласован с историей: по 10 за каждый день выполнения каждой привычки
+      var expected = 0;
+      habits.forEach(function (h) {
+        expected += h.history.length * h.xp;
+      });
+      totalXP = expected;
+
+      var raw;
+      try {
+        raw = localStorage.getItem(KEY_XP);
+      } catch (e) {
+        return;
+      }
+
+      if (raw === null) {
+        return; // записи нет — XP уже посчитан из истории
+      }
+
+      var stored = Number(raw);
+      var isValid = isFinite(stored) && stored >= 0 && Math.floor(stored) === stored && stored === expected;
+
+      if (!isValid) {
+        totalXP = expected;
+        showStatus('Сохранённый XP не совпадает с историей — восстановлен из списка привычек.', 'error');
+      }
+    }
+
+    // ===== Награды за уровни =====
+
+    function saveRewards() {
+      try {
+        localStorage.setItem(KEY_REWARDS, JSON.stringify(rewards));
+      } catch (e) {
+        // награды останутся только в памяти — не критично для игры
+      }
+    }
+
+    function loadRewards() {
+      var raw;
+      try {
+        raw = localStorage.getItem(KEY_REWARDS);
+      } catch (e) {
+        return;
+      }
+      if (raw === null) {
+        return;
+      }
+      try {
+        var parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          throw new Error('bad format');
+        }
+        var valid = [];
+        var seen = {};
+        for (var i = 0; i < parsed.length; i++) {
+          var r = parsed[i];
+          if (r !== null && typeof r === 'object' &&
+              typeof r.level === 'number' && isFinite(r.level) &&
+              r.level >= 2 && Math.floor(r.level) === r.level &&
+              typeof r.prize === 'string' && r.prize.length <= 100 &&
+              !seen[r.level]) {
+            seen[r.level] = true;
+            valid.push({ level: r.level, prize: r.prize });
+          }
+        }
+        rewards = valid;
+      } catch (e) {
+        showStatus('Список наград повреждён — он будет выдан заново по вашему уровню.', 'error');
+        rewards = [];
+      }
+    }
+
+    // Выдаёт награды за все уровни от 2-го до текущего, которых ещё нет в списке.
+    // silent = true — без модалки (при загрузке страницы)
+    function grantRewards(silent) {
+      var level = getLevel();
+      var gained = [];
+      for (var lvl = 2; lvl <= level; lvl++) {
+        var already = false;
+        for (var i = 0; i < rewards.length; i++) {
+          if (rewards[i].level === lvl) {
+            already = true;
+            break;
+          }
+        }
+        if (!already) {
+          var prize = PRIZES[(lvl - 2) % PRIZES.length];
+          rewards.push({ level: lvl, prize: prize });
+          gained.push({ level: lvl, prize: prize });
+        }
+      }
+      if (gained.length > 0) {
+        saveRewards();
+        if (silent) {
+          var names = gained.map(function (g) { return 'ур. ' + g.level + ' — ' + g.prize; });
+          showStatus('Вас ждут награды: ' + names.join('; '), 'info');
+        } else {
+          showRewardModal(gained);
+        }
+      }
+    }
+
+    function showRewardModal(gained) {
+      var titleEl = document.getElementById('reward-title');
+      var prizeEl = document.getElementById('reward-prize');
+      if (gained.length === 1) {
+        titleEl.textContent = 'Уровень ' + gained[0].level + '!';
+        prizeEl.textContent = 'Ваша награда: ' + gained[0].prize;
+      } else {
+        titleEl.textContent = 'Сразу ' + gained.length + ' награды!';
+        prizeEl.textContent = gained.map(function (g) {
+          return 'Ур. ' + g.level + ' — ' + g.prize;
+        }).join('; ');
+      }
+      document.getElementById('reward-modal').style.display = 'flex';
+    }
+
+    // ===== Логика привычек =====
+
+    function addHabit(title) {
+      var trimmed = title.trim();
+      if (trimmed.length < 1 || trimmed.length > 80) {
+        showStatus('Название должно содержать от 1 до 80 символов.', 'info');
+        return false;
+      }
+      habits.push({
+        id: nextId++,
+        title: trimmed,
+        xp: 10,
+        done: false,
+        history: []
+      });
+      sortHabits();
+      saveData();
+      renderHabits();
+      return true;
+    }
+
+    function toggleHabit(id) {
+      for (var i = 0; i < habits.length; i++) {
+        if (habits[i].id === id) {
+          var idx = habits[i].history.indexOf(todayKey);
+          if (idx === -1) {
+            // первое выполнение за день: +10 XP один раз
+            habits[i].history.push(todayKey);
+            totalXP += habits[i].xp;
+          } else {
+            // отмена: убираем только сегодняшний день
+            habits[i].history.splice(idx, 1);
+            totalXP -= habits[i].xp;
+          }
+          habits[i].done = isDoneToday(habits[i]);
+          break;
+        }
+      }
+      sortHabits();
+      saveData();
+      renderHabits();
+      grantRewards(false);
+    }
+
+    function deleteHabit(id) {
+      for (var i = 0; i < habits.length; i++) {
+        if (habits[i].id === id) {
+          // удаляем привычку вместе со всей историей:
+          // вычитаем ВСЕ заработанные ею XP (по 10 за каждый день)
+          totalXP -= habits[i].history.length * habits[i].xp;
+          habits.splice(i, 1);
+          break;
+        }
+      }
+      if (editingId === id) {
+        editingId = null;
+      }
+      sortHabits();
+      saveData();
+      renderHabits();
+      grantRewards(false);
+    }
+
+    // ===== Редактирование названия =====
+
+    function startEdit(id) {
+      editingId = id;
+      renderHabits();
+    }
+
+    function saveEdit(id, newValue) {
+      var trimmed = newValue.trim();
+      if (trimmed.length < 1 || trimmed.length > 80) {
+        showStatus('Название должно содержать от 1 до 80 символов.', 'info');
+        return;
+      }
+      for (var i = 0; i < habits.length; i++) {
+        if (habits[i].id === id) {
+          habits[i].title = trimmed;
+          break;
+        }
+      }
+      editingId = null;
+      saveData();
+      renderHabits();
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      renderHabits();
+    }
+
+    // ===== Сортировка =====
+
+    function sortHabits() {
+      habits.sort(function (a, b) {
+        var aDone = isDoneToday(a);
+        var bDone = isDoneToday(b);
+        if (aDone !== bDone) {
+          return aDone ? 1 : -1; // выполненные сегодня уходят в конец
+        }
+        return a.id - b.id; // внутри групп сохраняем порядок добавления
+      });
+    }
+
+    function getLevel() {
+      return 1 + Math.floor(totalXP / 100);
+    }
+
+    // ===== Отрисовка =====
+
+    function renderHabits() {
+      var list = document.getElementById('habit-list');
+      list.innerHTML = '';
+
+      if (habits.length === 0) {
+        var empty = document.createElement('li');
+        empty.className = 'empty';
+        empty.textContent = 'Пока нет привычек. Добавьте первую!';
+        list.appendChild(empty);
+      }
+
+      habits.forEach(function (habit) {
+        var li = document.createElement('li');
+        var doneToday = isDoneToday(habit);
+        if (doneToday && editingId !== habit.id) {
+          li.className = 'done';
+        }
+
+        if (editingId === habit.id) {
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'edit-input';
+          input.value = habit.title;
+          input.maxLength = 80;
+
+          var btnSave = document.createElement('button');
+          btnSave.className = 'btn-save';
+          btnSave.textContent = 'Сохранить';
+          btnSave.addEventListener('click', function () {
+            saveEdit(habit.id, input.value);
+          });
+
+          var btnCancel = document.createElement('button');
+          btnCancel.className = 'btn-cancel';
+          btnCancel.textContent = 'Отмена';
+          btnCancel.addEventListener('click', function () {
+            cancelEdit();
+          });
+
+          input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              saveEdit(habit.id, input.value);
+            } else if (event.key === 'Escape') {
+              cancelEdit();
+            }
+          });
+
+          li.appendChild(input);
+          li.appendChild(btnSave);
+          li.appendChild(btnCancel);
+
+          setTimeout(function () {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          }, 0);
+        } else {
+          var titleWrap = document.createElement('span');
+          titleWrap.className = 'title-wrap';
+
+          var title = document.createElement('span');
+          title.className = 'title';
+          title.textContent = habit.title;
+          titleWrap.appendChild(title);
+
+          var streak = getStreak(habit);
+          var streakEl = document.createElement('span');
+          streakEl.className = 'streak';
+          streakEl.textContent = streak > 0 ? '🔥 Серия: ' + streak : 'Без серии';
+          titleWrap.appendChild(streakEl);
+
+          var btnDone = document.createElement('button');
+          btnDone.className = 'btn-done';
+          btnDone.textContent = doneToday ? 'Отменить' : 'Выполнить';
+          btnDone.addEventListener('click', function () {
+            toggleHabit(habit.id);
+          });
+
+          var btnEdit = document.createElement('button');
+          btnEdit.className = 'btn-edit';
+          btnEdit.textContent = 'Изменить';
+          btnEdit.addEventListener('click', function () {
+            startEdit(habit.id);
+          });
+
+          var btnDelete = document.createElement('button');
+          btnDelete.className = 'btn-delete';
+          btnDelete.textContent = 'Удалить';
+          btnDelete.addEventListener('click', function () {
+            deleteHabit(habit.id);
+          });
+
+          li.appendChild(titleWrap);
+          li.appendChild(btnDone);
+          li.appendChild(btnEdit);
+          li.appendChild(btnDelete);
+        }
+
+        list.appendChild(li);
+      });
+
+      // Сегодняшний счётчик
+      var doneCount = 0;
+      habits.forEach(function (h) {
+        if (isDoneToday(h)) {
+          doneCount++;
+        }
+      });
+
+      var level = getLevel();
+      document.getElementById('xp').textContent = totalXP;
+      document.getElementById('level').textContent = level;
+      document.getElementById('done-count').textContent = doneCount + ' / ' + habits.length;
+
+      var pct = totalXP % 100;
+      document.getElementById('progress-fill').style.width = pct + '%';
+      document.getElementById('progress-label').textContent =
+        'До уровня ' + (level + 1) + ': ' + (100 - pct) + ' XP';
+
+      document.getElementById('today-line').textContent = 'Сегодня: ' + todayKey;
+    }
+
+    // ===== Обработчики =====
+
+    document.getElementById('add-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var input = document.getElementById('habit-input');
+      if (addHabit(input.value)) {
+        hideStatus();
+      }
+      input.value = '';
+      input.focus();
+    });
+
+    document.getElementById('reward-close').addEventListener('click', function () {
+      document.getElementById('reward-modal').style.display = 'none';
+    });
+
+    // ===== Старт =====
+
+    loadHabits();      // сначала список (+ миграция старого формата)
+    loadXp();          // затем XP — сверяется с историей
+    loadRewards();     // восстанавливаем выданные награды
+    grantRewards(true); // дозыдаём недостающее без модалки
+    renderHabits();    // и только теперь первая отрисовка
+  </script>
+</body>
+</html>
